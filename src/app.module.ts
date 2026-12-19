@@ -4,8 +4,10 @@ import { validateEnv } from './config/env.validation.js';
 import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EventsModule } from './events/events.module.js';
+import { MailModule } from './mail/mail.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
+import { SubscribersModule } from './subscribers/subscribers.module.js';
 
 @Module({
   imports: [
@@ -16,10 +18,12 @@ import { ProjectsModule } from './projects/projects.module.js';
       validate: validateEnv,
     }),
     DatabaseModule,
+    MailModule,
     AuthModule,
     PostsModule,
     EventsModule,
     ProjectsModule,
+    SubscribersModule,
   ],
 })
 export class AppModule {}
