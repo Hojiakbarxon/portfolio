@@ -85,4 +85,17 @@ describe('Admin authentication (integration)', () => {
       .set('Authorization', 'Basic abc')
       .expect(401);
   });
+
+  it('returns 429 for more than 3 incorrect attempts in one minute', async () => {
+    let res;
+
+    for (let i = 0; i < 100; i++) {
+      res = await request(app.getHttpServer())
+        .post('/api/v1/admin/auth/login')
+        .send({ email: 'not-an-email', password: 'x', role: 'superadmin' })
+    };
+
+    expect(res?.status).toBe(429);
+    expect(res?.body.message).toMatch('Too Many');
+  })
 });

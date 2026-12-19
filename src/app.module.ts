@@ -12,6 +12,7 @@ import { ProjectsModule } from './projects/projects.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { SubscribersModule } from './subscribers/subscribers.module.js';
 import { UploadsModule } from './uploads/uploads.module.js';
+import { ThrottlerModule } from "@nestjs/throttler"
 
 @Module({
   imports: [
@@ -21,6 +22,13 @@ import { UploadsModule } from './uploads/uploads.module.js';
       envFilePath: process.env.ENV_FILE ?? '.env',
       validate: validateEnv,
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 10
+      }
+    ]),
     DatabaseModule,
     MailModule,
     StorageModule,
@@ -34,4 +42,4 @@ import { UploadsModule } from './uploads/uploads.module.js';
     UploadsModule,
   ],
 })
-export class AppModule {}
+export class AppModule { }
