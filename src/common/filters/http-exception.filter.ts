@@ -9,6 +9,17 @@ import {
 import type { Request, Response } from 'express';
 import { Prisma } from '../../generated/prisma/client.js';
 
+/** 'BAD_REQUEST' -> 'Bad Request' */
+function statusText(statusCode: number): string {
+  const name = HttpStatus[statusCode];
+  if (!name) return 'Error';
+  return name
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
 /** Shape of every error response returned by the API. */
 export interface ErrorResponseBody {
   statusCode: number;
@@ -41,7 +52,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const body: ErrorResponseBody = {
       statusCode,
-      error: HttpStatus[statusCode]?.replace(/_/g, ' ') ?? 'Error',
+      error: statusText(statusCode),
       message,
       path: request.url,
       timestamp: new Date().toISOString(),
