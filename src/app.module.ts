@@ -2,13 +2,16 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateEnv } from './config/env.validation.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CvModule } from './cv/cv.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EventsModule } from './events/events.module.js';
 import { MailModule } from './mail/mail.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
+import { StorageModule } from './storage/storage.module.js';
 import { SubscribersModule } from './subscribers/subscribers.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 
 @Module({
   imports: [
@@ -20,12 +23,15 @@ import { SubscribersModule } from './subscribers/subscribers.module.js';
     }),
     DatabaseModule,
     MailModule,
+    StorageModule,
     AuthModule,
     PostsModule,
     EventsModule,
     ProjectsModule,
     SubscribersModule,
     NotificationsModule,
+    CvModule,
+    UploadsModule,
   ],
 })
 export class AppModule {}
