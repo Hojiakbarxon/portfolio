@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { EventsModule } from './events/events.module.js';
 import { MailModule } from './mail/mail.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PostsModule } from './posts/posts.module.js';
 import { ProjectsModule } from './projects/projects.module.js';
 import { SubscribersModule } from './subscribers/subscribers.module.js';
@@ -24,6 +25,7 @@ import { SubscribersModule } from './subscribers/subscribers.module.js';
     EventsModule,
     ProjectsModule,
     SubscribersModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}
