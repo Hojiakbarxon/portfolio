@@ -1,0 +1,17 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnv } from './config/env.validation.js';
+import { DatabaseModule } from './database/database.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      // Variables already present in process.env take precedence over the file.
+      envFilePath: process.env.ENV_FILE ?? '.env',
+      validate: validateEnv,
+    }),
+    DatabaseModule,
+  ],
+})
+export class AppModule {}

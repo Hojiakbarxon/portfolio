@@ -1,0 +1,20 @@
+# Secrets
+.env
+.env.test
+.env.*
+!.env.example
+
+# Dependencies & build output
+node_modules/
+dist/
+coverage/
+
+# Generated Prisma client
+src/generated/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
