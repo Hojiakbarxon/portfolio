@@ -3,19 +3,18 @@ import { defineConfig } from 'vitest/config';
 
 // SWC is used so that TypeScript decorator metadata (required by NestJS
 // dependency injection and class-validator) is emitted during tests.
-// Inline projects inherit the root plugins and globals in Vitest 5.
+// Inline projects inherit the root plugins in Vitest 5. Test APIs
+// (describe, it, expect, vi, ...) are imported explicitly from "vitest".
 const swcPlugin = swc.vite({ module: { type: 'es6' } });
 
 export default defineConfig({
   plugins: [swcPlugin],
   test: {
-    globals: true,
     environment: 'node',
     projects: [
       {
         test: {
           name: 'unit',
-          globals: true,
           include: ['src/**/*.spec.ts'],
           setupFiles: ['test/setup/unit.setup.ts'],
         },
@@ -23,7 +22,6 @@ export default defineConfig({
       {
         test: {
           name: 'integration',
-          globals: true,
           include: ['test/**/*.int-spec.ts'],
           globalSetup: ['test/setup/integration.global-setup.ts'],
           setupFiles: ['test/setup/integration.setup.ts'],
