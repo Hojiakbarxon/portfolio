@@ -3,12 +3,14 @@ import {
   ArrayMaxSize,
   IsArray,
   IsNotEmpty,
+  IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { IsOptionalNotNull, SLUG_PATTERN, Trim } from '../../common/validation/decorators.js';
+import { HTTP_URL_OPTIONS, IsOptionalNotNull, SLUG_PATTERN, Trim } from '../../common/validation/decorators.js';
 import { ContentBlockDto, MAX_BLOCKS } from '../../content-blocks/dto/content-block.dto.js';
 
 /**
@@ -37,6 +39,11 @@ export class UpdatePostDto {
   @IsNotEmpty()
   @MaxLength(5000)
   about?: string;
+
+  @IsOptional()
+  @IsUrl(HTTP_URL_OPTIONS)
+  @MaxLength(1024)
+  coverImage?: string | null;
 
   @IsOptionalNotNull()
   @IsArray()

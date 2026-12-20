@@ -5,11 +5,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUrl,
   Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { SLUG_PATTERN, Trim } from '../../common/validation/decorators.js';
+import { HTTP_URL_OPTIONS, SLUG_PATTERN, Trim } from '../../common/validation/decorators.js';
 import { ContentBlockDto, MAX_BLOCKS } from '../../content-blocks/dto/content-block.dto.js';
 
 export class CreatePostDto {
@@ -30,6 +31,11 @@ export class CreatePostDto {
   @IsNotEmpty()
   @MaxLength(5000)
   about: string;
+
+  @IsOptional()
+  @IsUrl(HTTP_URL_OPTIONS)
+  @MaxLength(1024)
+  coverImage?: string | null;
 
   /** Ordered blocks; array order defines `position`. */
   @IsOptional()

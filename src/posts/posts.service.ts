@@ -27,6 +27,7 @@ const publicListSelect = {
   slug: true,
   about: true,
   publishedAt: true,
+  coverImage: true
 } satisfies Prisma.PostSelect;
 
 const publicDetailSelect = {
@@ -37,7 +38,7 @@ const publicDetailSelect = {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService) { }
 
   // ---------- Public (ACTIVE only) ----------
 
@@ -92,6 +93,7 @@ export class PostsService {
           title: dto.title,
           slug: dto.slug,
           about: dto.about,
+          coverImage: dto.coverImage ?? null,
           // status defaults to INACTIVE in the database
           descriptions: { create: blocks },
         },
@@ -120,7 +122,7 @@ export class PostsService {
         }
         return tx.post.update({
           where: { id },
-          data: { title: dto.title, slug: dto.slug, about: dto.about },
+          data: { title: dto.title, slug: dto.slug, about: dto.about, coverImage: dto.coverImage },
           include: withDescriptions,
         });
       });
