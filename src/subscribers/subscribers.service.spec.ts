@@ -5,7 +5,11 @@ import { asDatabaseService, createMockDatabase } from '../../test/utils/mock-dat
 import { mockConfig } from '../../test/utils/mock-config.js';
 import type { MailService } from '../mail/mail.service.js';
 import { createUnsubscribeToken, hashToken } from './subscription-tokens.js';
-import { SUBSCRIBE_RESPONSE, SubscribersService } from './subscribers.service.js';
+import {
+  SUBSCRIBE_RESPONSE,
+  SUBSCRIBED_RESPONSE,
+  SubscribersService,
+} from './subscribers.service.js';
 
 const NOW = new Date('2026-12-19T12:00:00Z');
 const DAY_MS = 24 * 3600 * 1000;
@@ -97,9 +101,9 @@ describe('SubscribersService', () => {
       expect(mail.send).not.toHaveBeenCalled();
     });
 
-    it('does nothing for an ACTIVE subscriber (same response, no email)', async () => {
+    it('does nothing for an ACTIVE subscriber (already-subscribed response, no email)', async () => {
       db.subscriber.findUnique.mockResolvedValue({ id: ID, status: 'ACTIVE' });
-      await expect(service.subscribe(EMAIL, NOW)).resolves.toEqual(SUBSCRIBE_RESPONSE);
+      await expect(service.subscribe(EMAIL, NOW)).resolves.toEqual(SUBSCRIBED_RESPONSE);
       expect(db.subscriber.update).not.toHaveBeenCalled();
       expect(mail.send).not.toHaveBeenCalled();
     });

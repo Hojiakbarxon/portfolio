@@ -51,6 +51,17 @@ describe('Events (integration)', () => {
     await http().post('/api/v1/admin/events').send(baseEvent).expect(401);
   });
 
+  it('return 409 when slug already exists', async () => {
+    await createEvent('dev-fest-tashkent');
+    const res = await http()
+      .post('/api/v1/admin/events')
+      .set(auth())
+      .send({ ...baseEvent, slug: 'dev-fest-tashkent' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch('already exists');
+  });
+
   it('creates an INACTIVE event with ordered descriptions', async () => {
     const event = await createEvent('devfest-2026');
     expect(event).toMatchObject({

@@ -27,7 +27,7 @@ const publicListSelect = {
   slug: true,
   about: true,
   publishedAt: true,
-  coverImage: true
+  coverImage: true,
 } satisfies Prisma.PostSelect;
 
 const publicDetailSelect = {
@@ -38,7 +38,7 @@ const publicDetailSelect = {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly db: DatabaseService) { }
+  constructor(private readonly db: DatabaseService) {}
 
   // ---------- Public (ACTIVE only) ----------
 
@@ -87,6 +87,9 @@ export class PostsService {
   /** Creates the post and all blocks in one nested write (all or nothing). */
   async create(dto: CreatePostDto): Promise<PostWithDescriptions> {
     const blocks = toBlockRecords(dto.descriptions ?? []);
+    let { slug } = dto;
+    let existed = await this.db.post.findUnique({ where: { slug } });
+    if (existed) throw new ConflictException('A post with this slug already exists');
     try {
       return await this.db.post.create({
         data: {

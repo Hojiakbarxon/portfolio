@@ -20,7 +20,7 @@ export class CreateProjectDto {
   @MaxLength(5000)
   about: string;
 
-  /** Longer plain-text description. */
+  /** Longer rich-text (HTML) description, sanitized on the backend before saving. */
   @IsOptional()
   @IsString()
   @MaxLength(50_000)

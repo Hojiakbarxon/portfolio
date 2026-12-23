@@ -102,6 +102,12 @@ export class EventsService {
   async create(dto: CreateEventDto): Promise<EventWithDescriptions> {
     assertValidDateRange(dto.startDate, dto.endDate);
     const blocks = toBlockRecords(dto.descriptions ?? []);
+    let existed = await this.db.event.findUnique({
+      where: { slug: dto.slug },
+    });
+
+    if (existed) throw new ConflictException('An event with this slug already exists');
+
     try {
       return await this.db.event.create({
         data: {

@@ -199,8 +199,9 @@ The array order defines `position` (1, 2, 3…); clients cannot send `position`.
 | `AUDIO` | `url` (required), `title?`, `mimeType?` (`audio/*`) |
 | `CODE` | `language`, `code` (stored exactly, whitespace preserved), `caption?` |
 
-**HTML sanitization** (`src/content-blocks/sanitize-html.ts`) happens on create/update, so the
-stored HTML and the public API output are already safe. Allowed: headings, paragraphs, lists,
+**HTML sanitization** (`src/content-blocks/sanitize-html.ts`) happens on create/update of TEXT
+blocks and project descriptions, so the stored HTML and the public API output are already safe.
+Allowed: headings, paragraphs, lists,
 links (http/https/mailto; `target="_blank"` gets `rel="noopener noreferrer"`), emphasis,
 `blockquote`, `pre`, `code`. Removed: scripts, event handlers, inline styles, iframes, images,
 `javascript:` URLs. A TEXT block that is empty after sanitizing is rejected (400).
@@ -233,6 +234,8 @@ R2 object key instead.
 
 Fields: `title`, `slug`, `about`, `description?`, `coverImage?`, `githubUrl?`,
 `productionUrl?` (URLs must be http(s); nullable fields can be cleared with `null`).
+`description` is rich text (HTML) and is sanitized with the same allow-list as TEXT blocks
+(see **HTML sanitization** above). `slug` must be unique (409 otherwise).
 
 ### Uploads (admin)
 
@@ -268,15 +271,18 @@ Fields: `title`, `slug`, `about`, `description?`, `coverImage?`, `githubUrl?`,
 | GET | `/subscribers/confirm?token=...` | Confirm |
 | GET | `/subscribers/unsubscribe?token=...` | Unsubscribe |
 
-`POST /subscribers` always returns **202** with the same message, whatever the state of the address
-(no email enumeration). Emails are trimmed and lower-cased.
+`POST /subscribers` always returns **202**. An address that is already `ACTIVE` gets
+`{ "message": "You are already subscribed, Thank You!" }`; every other state gets the generic
+"If this email address can be subscribed, a confirmation email has been sent." message. This
+reveals whether an address is an active subscriber (a deliberate trade-off for clearer UX).
+Emails are trimmed and lower-cased.
 
 | Current state | Effect |
 | --- | --- |
 | unknown | create `PENDING`, send confirmation email |
 | `PENDING` | **new token + new expiry, send a new email** (use this for a "Didn't get the email? Send again" button). Old links stop working. Skipped if the previous email was sent < 60 s ago |
 | `UNSUBSCRIBED` | back to `PENDING`, send confirmation email |
-| `ACTIVE` | nothing |
+| `ACTIVE` | nothing (already-subscribed message) |
 
 If Mailtrap fails, the response is 503 and the unsent token is discarded so an immediate retry works.
 

@@ -64,6 +64,19 @@ describe('Posts (integration)', () => {
     await http().delete('/api/v1/admin/posts/7f1c1f43-4c63-4d1e-9f0a-6f7a0a3b2c11').expect(401);
   });
 
+  it('returns 409 for existed slug', async () => {
+    await createPost('hashing');
+    const res = await http()
+      .post('/api/v1/admin/posts')
+      .set(auth())
+      .send({ title: `Post hashing`, slug: 'hashing', about: 'About', descriptions });
+
+    let posts = await db.post.findMany();
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch('already exists');
+    expect(posts.length).toBe(1);
+  });
   it('creates an INACTIVE post with ordered, sanitized descriptions', async () => {
     const post = await createPost('understanding-jwt');
     expect(post.status).toBe('INACTIVE');

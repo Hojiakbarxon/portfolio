@@ -1,8 +1,8 @@
 import sanitizeHtml from 'sanitize-html';
 
 /**
- * Allow-list used for TEXT block HTML. Sanitization happens on the backend
- * when posts/events are created or updated, so the stored HTML (and what the
+ * Allow-list used for TEXT block HTML and project descriptions. Sanitization
+ * happens on the backend when posts, events and projects are created or updated, so the stored HTML (and what the
  * public API returns) is already safe to render. Scripts, event handlers,
  * inline styles, iframes and javascript: URLs are removed.
  */

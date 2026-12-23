@@ -12,6 +12,7 @@ import { ContentStatus } from '../generated/prisma/enums.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
+import { sanitizeRichText } from '../content-blocks/sanitize-html.js';
 
 type Project = Prisma.ProjectModel;
 
@@ -81,13 +82,16 @@ export class ProjectsService {
   }
 
   async create(dto: CreateProjectDto): Promise<Project> {
+    let existed = await this.db.project.findUnique({ where: { slug: dto.slug } });
+    if (existed) throw new ConflictException('A project with this slug already exists');
+
     try {
       return await this.db.project.create({
         data: {
           title: dto.title,
           slug: dto.slug,
           about: dto.about,
-          description: dto.description ?? null,
+          description: dto.description ? sanitizeRichText(dto.description) : null,
           coverImage: dto.coverImage ?? null,
           githubUrl: dto.githubUrl ?? null,
           productionUrl: dto.productionUrl ?? null,
@@ -100,6 +104,7 @@ export class ProjectsService {
   }
 
   async update(id: string, dto: UpdateProjectDto): Promise<Project> {
+    if (dto.description) dto.description = sanitizeRichText(dto.description);
     try {
       return await this.db.project.update({
         where: { id },

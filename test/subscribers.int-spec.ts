@@ -3,7 +3,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseService } from '../src/database/database.service.js';
 import { MailService } from '../src/mail/mail.service.js';
-import { SubscribersService } from '../src/subscribers/subscribers.service.js';
+import { SUBSCRIBED_RESPONSE, SubscribersService } from '../src/subscribers/subscribers.service.js';
 import { createTestApp, resetDatabase } from './utils/test-app.js';
 
 const EMAIL = 'visitor@example.com';
@@ -88,8 +88,11 @@ describe('Subscribers (integration)', () => {
     expect(sub.subscribedAt).toBeInstanceOf(Date);
     await http().get(`/api/v1/subscribers/confirm?token=${secondToken}`).expect(400);
 
-    // 5. Subscribing again while ACTIVE: same response, no email.
-    await http().post('/api/v1/subscribers').send({ email: EMAIL }).expect(202, GENERIC);
+    // 5. Subscribing again while ACTIVE: already-subscribed response, no email.
+    await http()
+      .post('/api/v1/subscribers')
+      .send({ email: EMAIL })
+      .expect(202, SUBSCRIBED_RESPONSE);
     expect(mail.send).toHaveBeenCalledTimes(2);
 
     // 6. Unsubscribe with the signed link token (as used in notification emails).

@@ -48,6 +48,20 @@ describe('Projects (integration)', () => {
     await http().post('/api/v1/admin/projects').send(baseProject).expect(401);
   });
 
+  it('returns 409 for existed slug', async () => {
+    await createProject('reelhouse-movie');
+    const res = await http()
+      .post('/api/v1/admin/projects')
+      .set(auth())
+      .send({ ...baseProject, slug: 'reelhouse-movie' });
+
+    let projects = await db.project.findMany();
+
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch('already exists');
+    expect(projects.length).toBe(1);
+  });
+
   it('creates an INACTIVE project and validates URLs', async () => {
     const project = await createProject('portfolio');
     expect(project).toMatchObject({

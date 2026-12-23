@@ -25,9 +25,17 @@ import {
  */
 export const RESEND_COOLDOWN_SECONDS = 60;
 
-/** Same response for every subscribe request, to prevent email enumeration. */
+/**
+ * Generic response for new, PENDING and UNSUBSCRIBED addresses (sent, resent
+ * or skipped during the cooldown alike).
+ */
 export const SUBSCRIBE_RESPONSE = {
   message: 'If this email address can be subscribed, a confirmation email has been sent.',
+};
+
+/** Response for an address that is already ACTIVE (no email is sent). */
+export const SUBSCRIBED_RESPONSE = {
+  message: 'You are already subscribed, Thank You!',
 };
 
 /** Frontend routes that receive the token and call the API. */
@@ -61,13 +69,13 @@ export class SubscribersService {
    * - PENDING              -> new token and expiry + new email ("resend"),
    *                           unless the last one was sent < 60 s ago
    * - UNSUBSCRIBED         -> back to PENDING + confirmation email
-   * - ACTIVE               -> nothing happens
-   * The caller always receives the same response.
+   * - ACTIVE               -> nothing happens, SUBSCRIBED_RESPONSE is returned
+   * Every other case returns the generic SUBSCRIBE_RESPONSE.
    */
   async subscribe(email: string, now: Date = new Date()): Promise<typeof SUBSCRIBE_RESPONSE> {
     const existing = await this.db.subscriber.findUnique({ where: { email } });
 
-    if (existing?.status === SubscriberStatus.ACTIVE) return SUBSCRIBE_RESPONSE;
+    if (existing?.status === SubscriberStatus.ACTIVE) return SUBSCRIBED_RESPONSE;
     if (
       existing?.status === SubscriberStatus.PENDING &&
       this.isInCooldown(existing.verificationTokenExpiresAt, now)
