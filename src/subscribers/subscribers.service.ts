@@ -18,6 +18,8 @@ import {
   hashToken,
   verifyUnsubscribeToken,
 } from './subscription-tokens.js';
+import { pageArgs, paginate, PaginationQueryDto } from '../common/dto/pagination-query.dto.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 /**
  * A new confirmation email is not sent if the previous one was issued less
@@ -156,9 +158,9 @@ export class SubscribersService {
     const subscriberId = verifyUnsubscribeToken(token, this.tokenSecret);
     const subscriber = subscriberId
       ? await this.db.subscriber.findUnique({
-          where: { id: subscriberId },
-          select: { id: true, email: true, status: true },
-        })
+        where: { id: subscriberId },
+        select: { id: true, email: true, status: true },
+      })
       : null;
     if (!subscriber) throw new BadRequestException('This unsubscribe link is invalid.');
 
@@ -195,6 +197,21 @@ export class SubscribersService {
       select: { id: true, email: true },
       orderBy: { createdAt: 'asc' },
     });
+  }
+
+  async findAllActiveSubscribersForAdmin(query: PaginationQueryDto) {
+    const where: Prisma.SubscriberWhereInput = { status: SubscriberStatus.ACTIVE }
+    let [items, total] = await this.db.$transaction([
+      this.db.subscriber.findMany({
+        where,
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, email: true },
+        ...pageArgs(query)
+      }),
+      this.db.subscriber.count({ where })
+    ])
+
+    return paginate(items, total, query);
   }
 
   buildUnsubscribeUrl(subscriberId: string): string {

@@ -5,6 +5,8 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { MailService } from '../src/mail/mail.service.js';
 import { SUBSCRIBED_RESPONSE, SubscribersService } from '../src/subscribers/subscribers.service.js';
 import { createTestApp, resetDatabase } from './utils/test-app.js';
+import { SubscriberStatus } from '../src/generated/prisma/enums.js';
+import { hashPassword } from '../src/admins/password.js';
 
 const EMAIL = 'visitor@example.com';
 const GENERIC = {
@@ -47,6 +49,35 @@ describe('Subscribers (integration)', () => {
   afterAll(async () => {
     await app.close();
   });
+
+  async function createAdmin() {
+    let email = process.env.ADMIN_EMAIL as string;
+    let password = process.env.ADMIN_PASSWORD;
+
+    let hashedPassword = await hashPassword(password as string);
+
+    await db.admin.create({ data: { email, password: hashedPassword } })
+  };
+
+  async function getToken() {
+    let email = process.env.ADMIN_EMAIL;
+    let password = process.env.ADMIN_PASSWORD;
+
+    const res = await http()
+      .post('/api/v1/admin/auth/login')
+      .send({ email, password });
+
+
+    return res.body.accessToken
+  };
+
+
+
+  async function getAllSubscribers(token: string) {
+    return await http()
+      .get(`/api/v1/admin/subscribers/active`)
+      .set('Authorization', `Bearer ${token}`)
+  };
 
   it('subscribes, re-sends with a fresh token, confirms and unsubscribes', async () => {
     // 1. Subscribe (email is normalized).
@@ -142,4 +173,24 @@ describe('Subscribers (integration)', () => {
     await http().post('/api/v1/subscribers').send({ email: EMAIL }).expect(202);
     expect(mail.send).toHaveBeenCalledTimes(2);
   });
+
+  it('returns 401 to get all subscribers for non-admins', async () => {
+    const res = await getAllSubscribers('invalid-token');
+
+    expect(res.status).toBe(401);
+  });
+
+  it('returns all subscribers for admin', async () => {
+    await db.subscriber.create({ data: { email: "someone@gmail.com", status: SubscriberStatus.ACTIVE } });
+
+    await createAdmin();
+
+    let token = await getToken();
+
+    const res = await getAllSubscribers(token);
+
+    expect(res.status).toBe(200)
+    expect(res.body.data).toEqual([{ id: expect.any(String), email: 'someone@gmail.com' }]);
+    expect(res.body.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
+  })
 });

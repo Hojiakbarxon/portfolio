@@ -93,7 +93,7 @@ src/
   auth/, admins/   login, /me, password hashing
   content-blocks/  block DTOs (per-type validation), HTML sanitizer, YouTube URL check
   posts/, events/, projects/   public + admin controllers, services, DTOs
-  subscribers/     subscribe / confirm / unsubscribe, token helpers
+  subscribers/     subscribe / confirm / unsubscribe, admin subscriber list, token helpers
   notifications/   manual "notify subscribers"
   mail/            MailService (only Mailtrap integration) + HTML templates
   storage/         R2Service (S3-compatible client)
@@ -293,7 +293,23 @@ If Mailtrap fails, the response is 503 and the unsent token is discarded so an i
 - **Links in emails point to the frontend**, which should call the API with the token:
   - `{FRONTEND_URL}/subscription/confirm?token=…` → `GET /api/v1/subscribers/confirm?token=…`
   - `{FRONTEND_URL}/subscription/unsubscribe?token=…` → `GET /api/v1/subscribers/unsubscribe?token=…`
-- No endpoint lists subscribers or returns email addresses.
+- No public endpoint lists subscribers or returns email addresses; only the admin endpoint below does.
+
+### Subscribers (admin)
+
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/admin/subscribers/active?page=1&limit=10` | admin | `ACTIVE` subscribers, oldest first |
+
+```json
+GET /api/v1/admin/subscribers/active?page=1&limit=10
+→ 200 { "data": [ { "id": "<uuid>", "email": "visitor@example.com" } ],
+        "meta": { "page": 1, "limit": 10, "total": 1, "totalPages": 1 } }
+```
+
+- `PENDING` and `UNSUBSCRIBED` addresses are not included. Only `id` and `email` are returned.
+- Paginated like every other list (`limit` ≤ 50, 400 for invalid values). `total` counts all `ACTIVE` subscribers.
+- 401 without a valid admin token.
 
 ### Notify subscribers (admin)
 

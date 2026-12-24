@@ -206,6 +206,53 @@ describe('SubscribersService', () => {
     });
   });
 
+  it('returns active subscribers with only id and email, oldest first', async () => {
+    const rows = [{ id: ID, email: EMAIL }];
+    db.subscriber.findMany.mockResolvedValue(rows);
+
+    await expect(service.findActiveSubscribers()).resolves.toEqual(rows);
+    // Exact match: token hashes and other columns must never be selected.
+    expect(db.subscriber.findMany).toHaveBeenCalledWith({
+      where: { status: 'ACTIVE' },
+      select: { id: true, email: true },
+      orderBy: { createdAt: 'asc' },
+    });
+  });
+
+  describe('findAllActiveSubscribersForAdmin', () => {
+    it('returns active subscribers wrapped in data and meta', async () => {
+      const rows = [{ id: ID, email: EMAIL }];
+      db.subscriber.findMany.mockResolvedValue(rows);
+      db.subscriber.count.mockResolvedValue(1);
+
+      await expect(
+        service.findAllActiveSubscribersForAdmin({ page: 1, limit: 10 }),
+      ).resolves.toEqual({
+        data: rows,
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+      expect(db.subscriber.findMany.mock.calls[0][0]).toMatchObject({
+        where: { status: 'ACTIVE' },
+        select: { id: true, email: true },
+      });
+    });
+
+    it('loads only the requested page and counts all active subscribers', async () => {
+      const rows = [{ id: ID, email: EMAIL }];
+      db.subscriber.findMany.mockResolvedValue(rows);
+      db.subscriber.count.mockResolvedValue(5);
+
+      const result = await service.findAllActiveSubscribersForAdmin({ page: 3, limit: 2 });
+
+      expect(db.subscriber.findMany.mock.calls[0][0]).toMatchObject({ skip: 4, take: 2 });
+      expect(db.subscriber.count).toHaveBeenCalledWith({ where: { status: 'ACTIVE' } });
+      expect(result).toEqual({
+        data: rows,
+        meta: { page: 3, limit: 2, total: 5, totalPages: 3 },
+      });
+    });
+  });
+
   it('only loads ACTIVE subscribers for notifications and builds signed unsubscribe URLs', async () => {
     db.subscriber.findMany.mockResolvedValue([]);
     await service.findActiveSubscribers();
