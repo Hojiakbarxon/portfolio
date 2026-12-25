@@ -1,5 +1,6 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Prisma } from '../generated/prisma/client.js';
 import { asDatabaseService, createMockDatabase } from '../../test/utils/mock-database.js';
 import type { ContentBlockDto } from '../content-blocks/dto/content-block.dto.js';
 import { assertValidDateRange, EventsService } from './events.service.js';
@@ -7,6 +8,10 @@ import { assertValidDateRange, EventsService } from './events.service.js';
 const ID = '3c9d7e7a-1b2c-4d5e-8f90-a1b2c3d4e5f6';
 const start = new Date('2026-05-01T09:00:00Z');
 const end = new Date('2026-05-02T18:00:00Z');
+
+function uniqueError() {
+  return new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: '7' });
+}
 
 describe('assertValidDateRange', () => {
   it('accepts a missing or later end date and equal dates', () => {
@@ -27,6 +32,10 @@ describe('EventsService', () => {
   beforeEach(() => {
     db = createMockDatabase();
     service = new EventsService(asDatabaseService(db));
+    // By default the record exists (lookup by id) and every slug is free.
+    db.event.findUnique.mockImplementation(async ({ where }: any) =>
+      where.id ? { id: ID } : null,
+    );
   });
 
   it('lists only ACTIVE events ordered by start date', async () => {
@@ -118,5 +127,63 @@ describe('EventsService', () => {
     db.event.delete.mockResolvedValue({ id: ID });
     await service.remove(ID);
     expect(db.event.delete).toHaveBeenCalledWith({ where: { id: ID } });
+  });
+
+  describe('slug pre-check', () => {
+    const OTHER_ID = '11111111-2222-4333-8444-555555555555';
+
+    it('create: rejects a taken slug with 409 before writing', async () => {
+      db.event.findUnique.mockResolvedValue({ id: OTHER_ID });
+      await expect(
+        service.create({ title: 'T', slug: 'my-slug', about: 'A', startDate: start }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(db.event.findUnique).toHaveBeenCalledWith({ where: { slug: 'my-slug' } });
+      expect(db.event.create).not.toHaveBeenCalled();
+    });
+
+    it('update: allows changing to a slug nobody uses', async () => {
+      db.event.findUniqueOrThrow.mockResolvedValue({ startDate: start, endDate: end });
+      db.event.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { slug: 'free-slug' });
+      expect(db.event.findUnique).toHaveBeenCalledWith({ where: { slug: 'free-slug' } });
+      expect(db.event.update.mock.calls[0][0].data.slug).toBe('free-slug');
+    });
+
+    it('update: allows re-sending its own slug', async () => {
+      db.event.findUnique.mockResolvedValue({ id: ID });
+      db.event.findUniqueOrThrow.mockResolvedValue({ startDate: start, endDate: end });
+      db.event.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { slug: 'my-slug' });
+      expect(db.event.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('update: rejects a slug owned by another record before writing', async () => {
+      db.event.findUnique.mockResolvedValue({ id: OTHER_ID });
+      await expect(service.update(ID, { slug: 'taken' })).rejects.toBeInstanceOf(ConflictException);
+      expect(db.$transaction).not.toHaveBeenCalled();
+      expect(db.event.update).not.toHaveBeenCalled();
+    });
+
+    it('update: returns 404 for an unknown id, even when the slug is taken', async () => {
+      db.event.findUnique.mockImplementation(async ({ where }: any) =>
+        where.id ? null : { id: OTHER_ID },
+      );
+      await expect(service.update(ID, { slug: 'taken' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(db.$transaction).not.toHaveBeenCalled();
+      expect(db.event.update).not.toHaveBeenCalled();
+    });
+
+    it('update: skips the lookup when slug is not submitted', async () => {
+      db.event.findUniqueOrThrow.mockResolvedValue({ startDate: start, endDate: end });
+      db.event.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { title: 'New' });
+      expect(db.event.findUnique).not.toHaveBeenCalledWith({ where: { slug: expect.anything() } });
+    });
+
+    it('update: still maps a unique violation to 409 when the slug is taken after the check', async () => {
+      db.event.findUniqueOrThrow.mockResolvedValue({ startDate: start, endDate: end });
+      db.event.update.mockRejectedValue(uniqueError());
+      await expect(service.update(ID, { slug: 'raced' })).rejects.toBeInstanceOf(ConflictException);
+    });
   });
 });

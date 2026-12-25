@@ -111,6 +111,30 @@ describe('Projects (integration)', () => {
     await http().get(`/api/v1/admin/projects/${project.id}`).set(auth()).expect(404);
   });
 
+  it('returns 409 for existed slug in update', async () => {
+    const project = await createProject('public-project');
+    await createProject('public-project-two');
+
+    const response = await http()
+      .patch(`/api/v1/admin/projects/${project.id}`)
+      .set(auth())
+      .send({ slug: 'public-project-two' })
+
+    await http()
+      .patch(`/api/v1/admin/projects/${project.id}`)
+      .set(auth())
+      .send({ slug: "public-project" })
+
+
+    let projectAfterUpdate = await db.project.findUnique({ where: { id: project.id } });
+
+
+    expect(response.status).toBe(409)
+    expect(response.body.message).toMatch('already exists')
+
+    expect(projectAfterUpdate?.slug).toEqual('public-project')
+  })
+
   it('only exposes ACTIVE projects publicly and preserves publishedAt', async () => {
     const project = await createProject('public-project');
     await createProject('hidden-project');
@@ -142,5 +166,34 @@ describe('Projects (integration)', () => {
       .send({ status: 'ACTIVE' })
       .expect(200);
     expect(again.body.publishedAt).toBe(activated.body.publishedAt);
+  });
+
+  it('changes the slug to a free one', async () => {
+    const project = await createProject('old-slug');
+    const res = await http()
+      .patch(`/api/v1/admin/projects/${project.id}`)
+      .set(auth())
+      .send({ slug: 'new-slug' })
+      .expect(200);
+    expect(res.body.slug).toBe('new-slug');
+    expect((await db.project.findUnique({ where: { id: project.id } }))?.slug).toBe('new-slug');
+  });
+
+  it('accepts its own unchanged slug together with other changes', async () => {
+    const project = await createProject('same-slug');
+    const res = await http()
+      .patch(`/api/v1/admin/projects/${project.id}`)
+      .set(auth())
+      .send({ slug: 'same-slug', title: 'Renamed' })
+      .expect(200);
+    expect(res.body).toMatchObject({ slug: 'same-slug', title: 'Renamed' });
+  });
+
+  it('returns 404 when updating the slug of an unknown project', async () => {
+    await http()
+      .patch('/api/v1/admin/projects/7f1c1f43-4c63-4d1e-9f0a-6f7a0a3b2c11')
+      .set(auth())
+      .send({ slug: 'free-slug' })
+      .expect(404);
   });
 });

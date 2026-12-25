@@ -239,4 +239,45 @@ describe('Posts (integration)', () => {
     await http().get('/api/v1/posts?page=0').expect(400);
     await http().get('/api/v1/posts?limit=500').expect(400);
   });
+
+  it('changes the slug to a free one', async () => {
+    const post = await createPost('old-slug');
+    const res = await http()
+      .patch(`/api/v1/admin/posts/${post.id}`)
+      .set(auth())
+      .send({ slug: 'new-slug' })
+      .expect(200);
+    expect(res.body.slug).toBe('new-slug');
+    expect((await db.post.findUnique({ where: { id: post.id } }))?.slug).toBe('new-slug');
+  });
+
+  it('accepts its own unchanged slug together with other changes', async () => {
+    const post = await createPost('same-slug');
+    const res = await http()
+      .patch(`/api/v1/admin/posts/${post.id}`)
+      .set(auth())
+      .send({ slug: 'same-slug', title: 'Renamed' })
+      .expect(200);
+    expect(res.body).toMatchObject({ slug: 'same-slug', title: 'Renamed' });
+  });
+
+  it('returns 404 when updating the slug of an unknown post', async () => {
+    await http()
+      .patch('/api/v1/admin/posts/7f1c1f43-4c63-4d1e-9f0a-6f7a0a3b2c11')
+      .set(auth())
+      .send({ slug: 'free-slug' })
+      .expect(404);
+  });
+
+  it('returns 409 when updating to a slug used by another post', async () => {
+    const post = await createPost('mine');
+    await createPost('theirs');
+    const res = await http()
+      .patch(`/api/v1/admin/posts/${post.id}`)
+      .set(auth())
+      .send({ slug: 'theirs' })
+      .expect(409);
+    expect(res.body.message).toMatch('already exists');
+    expect((await db.post.findUnique({ where: { id: post.id } }))?.slug).toBe('mine');
+  });
 });

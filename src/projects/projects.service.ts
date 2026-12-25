@@ -35,7 +35,7 @@ const publicDetailSelect = {
 
 @Injectable()
 export class ProjectsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService) { }
 
   // ---------- Public (ACTIVE only) ----------
 
@@ -104,6 +104,15 @@ export class ProjectsService {
   }
 
   async update(id: string, dto: UpdateProjectDto): Promise<Project> {
+    await this.findById(id);
+
+    let { slug } = dto;
+
+    if (slug) {
+      let existed = await this.db.project.findUnique({ where: { slug } });
+      if (existed && existed.id !== id) throw new ConflictException('A project with this slug already exists')
+    }
+
     if (dto.description) dto.description = sanitizeRichText(dto.description);
     try {
       return await this.db.project.update({

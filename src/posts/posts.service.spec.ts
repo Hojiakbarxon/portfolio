@@ -22,6 +22,8 @@ describe('PostsService', () => {
   beforeEach(() => {
     db = createMockDatabase();
     service = new PostsService(asDatabaseService(db));
+    // By default the record exists (lookup by id) and every slug is free.
+    db.post.findUnique.mockImplementation(async ({ where }: any) => (where.id ? { id: ID } : null));
   });
 
   describe('public queries', () => {
@@ -151,6 +153,64 @@ describe('PostsService', () => {
         }),
       );
       await expect(service.remove(ID)).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('slug pre-check', () => {
+    const OTHER_ID = '11111111-2222-4333-8444-555555555555';
+
+    it('create: rejects a taken slug with 409 before writing', async () => {
+      db.post.findUnique.mockResolvedValue({ id: OTHER_ID });
+      await expect(
+        service.create({ title: 'T', slug: 'my-slug', about: 'A' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(db.post.findUnique).toHaveBeenCalledWith({ where: { slug: 'my-slug' } });
+      expect(db.post.create).not.toHaveBeenCalled();
+    });
+
+    it('update: allows changing to a slug nobody uses', async () => {
+      db.post.findUniqueOrThrow.mockResolvedValue({ id: ID });
+      db.post.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { slug: 'free-slug' });
+      expect(db.post.findUnique).toHaveBeenCalledWith({ where: { slug: 'free-slug' } });
+      expect(db.post.update.mock.calls[0][0].data.slug).toBe('free-slug');
+    });
+
+    it('update: allows re-sending its own slug', async () => {
+      db.post.findUnique.mockResolvedValue({ id: ID });
+      db.post.findUniqueOrThrow.mockResolvedValue({ id: ID });
+      db.post.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { slug: 'my-slug' });
+      expect(db.post.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('update: rejects a slug owned by another record before writing', async () => {
+      db.post.findUnique.mockResolvedValue({ id: OTHER_ID });
+      await expect(service.update(ID, { slug: 'taken' })).rejects.toBeInstanceOf(ConflictException);
+      expect(db.$transaction).not.toHaveBeenCalled();
+      expect(db.post.update).not.toHaveBeenCalled();
+    });
+
+    it('update: returns 404 for an unknown id, even when the slug is taken', async () => {
+      db.post.findUnique.mockImplementation(async ({ where }: any) =>
+        where.id ? null : { id: OTHER_ID },
+      );
+      await expect(service.update(ID, { slug: 'taken' })).rejects.toBeInstanceOf(NotFoundException);
+      expect(db.$transaction).not.toHaveBeenCalled();
+      expect(db.post.update).not.toHaveBeenCalled();
+    });
+
+    it('update: skips the lookup when slug is not submitted', async () => {
+      db.post.findUniqueOrThrow.mockResolvedValue({ id: ID });
+      db.post.update.mockResolvedValue({ id: ID });
+      await service.update(ID, { title: 'New' });
+      expect(db.post.findUnique).not.toHaveBeenCalledWith({ where: { slug: expect.anything() } });
+    });
+
+    it('update: still maps a unique violation to 409 when the slug is taken after the check', async () => {
+      db.post.findUniqueOrThrow.mockResolvedValue({ id: ID });
+      db.post.update.mockRejectedValue(uniqueError());
+      await expect(service.update(ID, { slug: 'raced' })).rejects.toBeInstanceOf(ConflictException);
     });
   });
 });

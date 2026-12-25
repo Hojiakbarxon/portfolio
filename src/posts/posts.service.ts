@@ -38,7 +38,7 @@ const publicDetailSelect = {
 
 @Injectable()
 export class PostsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService) { }
 
   // ---------- Public (ACTIVE only) ----------
 
@@ -113,7 +113,16 @@ export class PostsService {
    * in one transaction, so a failure leaves the post unchanged.
    */
   async update(id: string, dto: UpdatePostDto): Promise<PostWithDescriptions> {
+    await this.findById(id);
+    
     const blocks = dto.descriptions ? toBlockRecords(dto.descriptions) : undefined;
+    let { slug } = dto;
+    if (slug) {
+      let existed = await this.db.post.findUnique({ where: { slug } });
+      if (existed && existed.id !== id) {
+        throw new ConflictException(`A post with this slug already exists`)
+      }
+    }
     try {
       return await this.db.$transaction(async (tx) => {
         await tx.post.findUniqueOrThrow({ where: { id }, select: { id: true } });

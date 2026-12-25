@@ -51,7 +51,7 @@ export function assertValidDateRange(startDate: Date, endDate: Date | null | und
 
 @Injectable()
 export class EventsService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(private readonly db: DatabaseService) { }
 
   // ---------- Public (ACTIVE only) ----------
 
@@ -133,6 +133,16 @@ export class EventsService {
    */
   async update(id: string, dto: UpdateEventDto): Promise<EventWithDescriptions> {
     const blocks = dto.descriptions ? toBlockRecords(dto.descriptions) : undefined;
+    await this.findById(id);
+
+    let { slug } = dto;
+
+
+    if (slug) {
+      let existed = await this.db.event.findUnique({ where: { slug } });
+
+      if (existed && existed.id !== id) throw new ConflictException('An event with this slug already exists')
+    }
     try {
       return await this.db.$transaction(async (tx) => {
         const current = await tx.event.findUniqueOrThrow({
